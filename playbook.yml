@@ -1,0 +1,6 @@
+---
+- name: Deploy Frontend Application on EC2
+  hosts: frontend_server
+  become: yes
+  roles:
+    - frontend

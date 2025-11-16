@@ -1,0 +1,63 @@
+---
+- name: Install required dependencies
+  apt:
+    name: ['nginx', 'curl', 'build-essential']
+    state: present
+    update_cache: yes
+
+- name: Install NodeSource repository
+  shell: curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+  args:
+    warn: false
+
+- name: Install Node.js
+  apt:
+    name: nodejs
+    state: latest
+
+- name: Create app directory
+  file:
+    path: /opt/saeem-frontend
+    state: directory
+
+- name: Copy frontend code
+  copy:
+    src: "{{ playbook_dir }}/frontend-code/"
+    dest: /opt/saeem-frontend/
+    owner: ubuntu
+    group: ubuntu
+    mode: '0755'
+
+- name: Install npm packages
+  npm:
+    path: /opt/saeem-frontend
+    state: present
+
+- name: Template nginx configuration
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/sites-available/saeem-frontend
+
+- name: Enable nginx site
+  file:
+    src: /etc/nginx/sites-available/saeem-frontend
+    dest: /etc/nginx/sites-enabled/saeem-frontend
+    state: link
+    force: yes
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Restart nginx
+  service:
+    name: nginx
+    state: restarted
+
+- name: Start the Node app with PM2
+  shell: |
+    npm install -g pm2
+    pm2 stop saeem-frontend || true
+    pm2 start /opt/saeem-frontend/app.js --name saeem-frontend
+    pm2 save
